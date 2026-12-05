@@ -10,9 +10,12 @@ import SwiftData
 
 @Model
 final class HabitLog {
-    var id : UUID
-    var date : Date
-    var isCompleted : Bool
+    var id : UUID = UUID()
+    var date : Date = Date()
+    var isCompleted : Bool = true
+    
+    /// Inverse of `Habit.storedLogs`, required for CloudKit sync.
+    var habit: Habit?
     
     init(date: Date = Date(), isCompleted: Bool = true) {
         self.id = UUID()

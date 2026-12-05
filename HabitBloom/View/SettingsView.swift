@@ -37,6 +37,11 @@ struct SettingsView: View {
     @State private var restoreResultMessage = ""
     @State private var showContactPopup = false
     @State private var showMailUnavailableAlert = false
+    @State private var cloudBackup = CloudBackupManager.shared
+    @State private var showRestoreConfirm = false
+    @State private var showCloudResult = false
+    @State private var cloudResultTitle = ""
+    @State private var cloudResultMessage = ""
 
     @Environment(\.openURL) private var openURL
 
@@ -251,6 +256,9 @@ struct SettingsView: View {
     
                         }
                         
+                        // MARK: - iCloud Section
+                        iCloudSection
+                        
                         // MARK: - Data & Privacy Section
                         SettingsSection(title: "DATA & PRIVACY") {
 //                            SettingsToggleRow(
@@ -360,7 +368,7 @@ struct SettingsView: View {
             }
             Button("Cancel", role: .cancel) { }
         } message: {
-            Text("This action will permanently remove all habits and completion logs. It cannot be undone.")
+            Text("This action will permanently remove all habits and completion logs from this device and every device synced with iCloud. Your iCloud backup is kept. It cannot be undone.")
         }
         .sheet(isPresented: $showProSheet) {
             PaywallView()
@@ -572,6 +580,173 @@ struct SettingsView: View {
         }
     }
     
+    // MARK: - iCloud Section
+    private var isICloudAvailable: Bool { cloudBackup.accountState == .available }
+    private var isICloudBusy: Bool { cloudBackup.isBackingUp || cloudBackup.isRestoring }
+    
+    private var iCloudSection: some View {
+        SettingsSection(title: "iCloud") {
+            // Live sync status
+            HStack {
+                SettingsIcon(name: isICloudAvailable ? "icloud.fill" : "icloud.slash", color: theme.accent)
+                
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Sync Across Devices")
+                        .foregroundStyle(theme.textPrimary)
+                    Text(iCloudStatusText)
+                        .font(.caption)
+                        .foregroundStyle(isICloudAvailable || cloudBackup.accountState == .checking ? theme.textSecondary : theme.warning)
+                }
+                
+                Spacer()
+                
+                iCloudStatusBadge
+            }
+            .padding(.vertical, 4)
+            .accessibilityElement(children: .combine)
+            
+            Divider().overlay(theme.divider)
+            
+            // Latest backup details
+            HStack {
+                SettingsIcon(name: "clock.arrow.circlepath", color: theme.accentSoft)
+                
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Last Backup")
+                        .foregroundStyle(theme.textPrimary)
+                    Text(lastBackupText)
+                        .font(.caption)
+                        .foregroundStyle(theme.textSecondary)
+                }
+                
+                Spacer()
+                
+                if let backup = cloudBackup.latestBackup {
+                    Text(habitCountText(backup.habitCount))
+                        .font(.subheadline.bold())
+                        .foregroundStyle(theme.textPrimary)
+                }
+            }
+            .padding(.vertical, 4)
+            .accessibilityElement(children: .combine)
+            
+            Divider().overlay(theme.divider)
+            
+            // Upload / download actions
+            HStack(spacing: 12) {
+                CloudActionTile(
+                    icon: "icloud.and.arrow.up",
+                    title: "Back Up",
+                    subtitle: "Upload to iCloud",
+                    isBusy: cloudBackup.isBackingUp,
+                    isEnabled: isICloudAvailable && !isICloudBusy
+                ) {
+                    backUpToICloud()
+                }
+                
+                CloudActionTile(
+                    icon: "icloud.and.arrow.down",
+                    title: "Restore",
+                    subtitle: "Download from iCloud",
+                    isBusy: cloudBackup.isRestoring,
+                    isEnabled: isICloudAvailable && !isICloudBusy
+                ) {
+                    showRestoreConfirm = true
+                }
+            }
+            
+            Text("Habits sync automatically to every device signed in to the same Apple Account. Back up to keep a copy you can restore any time, even after reinstalling.")
+                .font(.caption2)
+                .foregroundStyle(theme.textSecondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .alert("Restore from iCloud?", isPresented: $showRestoreConfirm) {
+            Button("Restore") { restoreFromICloud() }
+            Button("Cancel", role: .cancel) { }
+        } message: {
+            Text("Habits and completion history from your iCloud backup will be added to this device. Your current habits are kept.")
+        }
+        .alert(cloudResultTitle, isPresented: $showCloudResult) {
+            Button("OK", role: .cancel) { }
+        } message: {
+            Text(cloudResultMessage)
+        }
+        .task {
+            await cloudBackup.refreshStatus()
+        }
+    }
+    
+    @ViewBuilder
+    private var iCloudStatusBadge: some View {
+        if cloudBackup.accountState == .checking {
+            ProgressView()
+                .tint(theme.textSecondary)
+        } else {
+            let isOn = isICloudAvailable
+            HStack(spacing: 4) {
+                Image(systemName: isOn ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
+                Text(isOn ? "On" : "Off")
+            }
+            .font(.caption.bold())
+            .foregroundStyle(isOn ? theme.accent : theme.warning)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background((isOn ? theme.accent : theme.warning).opacity(0.15), in: Capsule())
+        }
+    }
+    
+    private var iCloudStatusText: String {
+        switch cloudBackup.accountState {
+        case .checking: "Checking iCloud…"
+        case .available: "Syncing with your Apple Account"
+        case .noAccount: "Sign in to iCloud in Settings to sync"
+        case .restricted: "iCloud is restricted on this device"
+        case .unavailable: "iCloud is unavailable right now"
+        }
+    }
+    
+    private var lastBackupText: String {
+        guard let backup = cloudBackup.latestBackup else {
+            return isICloudAvailable ? "No backup yet" : "Not available"
+        }
+        let when = backup.date.formatted(.relative(presentation: .named))
+        return "\(when) · \(backup.deviceName)"
+    }
+    
+    private func habitCountText(_ count: Int) -> String {
+        count == 1 ? "1 habit" : "\(count) habits"
+    }
+    
+    private func backUpToICloud() {
+        Task {
+            do {
+                try await cloudBackup.backUp(habits: habits)
+                cloudResultTitle = "Backup Complete"
+                cloudResultMessage = "\(habitCountText(habits.count).capitalized) and their history are safely stored in iCloud."
+            } catch {
+                cloudResultTitle = "Backup Failed"
+                cloudResultMessage = cloudBackup.message(for: error)
+            }
+            showCloudResult = true
+        }
+    }
+    
+    private func restoreFromICloud() {
+        Task {
+            do {
+                let added = try await cloudBackup.restore(into: modelContext)
+                cloudResultTitle = "Restore Complete"
+                cloudResultMessage = added > 0
+                    ? "\(habitCountText(added).capitalized) restored from your iCloud backup."
+                    : "Your habits were already here. Any missing completion days have been restored."
+            } catch {
+                cloudResultTitle = "Restore Failed"
+                cloudResultMessage = cloudBackup.message(for: error)
+            }
+            showCloudResult = true
+        }
+    }
+    
     // MARK: - Contact Us
     private func dismissContactPopup() {
         withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) {
@@ -738,6 +913,63 @@ struct SettingsProRow : View {
             .padding(.vertical, 4)
         }
 
+    }
+}
+
+/// Large tappable tile used for the iCloud Back Up / Restore actions.
+struct CloudActionTile: View {
+    let icon: String
+    let title: String
+    let subtitle: String
+    var isBusy: Bool = false
+    var isEnabled: Bool = true
+    let action: () -> Void
+    @AppStorage("isDarkMode") private var isDarkMode = false
+    private var theme: AppTheme { AppTheme(isDark: isDarkMode) }
+    
+    var body: some View {
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: 12) {
+                ZStack {
+                    if isBusy {
+                        ProgressView()
+                            .tint(theme.accent)
+                    } else {
+                        Image(systemName: icon)
+                            .font(.title3.weight(.semibold))
+                            .foregroundStyle(theme.accent)
+                    }
+                }
+                .frame(width: 40, height: 40)
+                .background(theme.cardBackground, in: Circle())
+                
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(isBusy ? "\(title)…" : title)
+                        .font(.subheadline.bold())
+                        .foregroundStyle(theme.textPrimary)
+                    Text(subtitle)
+                        .font(.caption2)
+                        .foregroundStyle(theme.textSecondary)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(14)
+            .background(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(theme.proBanner)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .stroke(theme.proBannerStroke, lineWidth: 1)
+                    )
+            )
+            .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .disabled(!isEnabled)
+        .opacity(isEnabled || isBusy ? 1 : 0.5)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(title)
+        .accessibilityHint(subtitle)
     }
 }
 

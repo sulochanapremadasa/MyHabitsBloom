@@ -12,7 +12,11 @@ enum SharedModelContainer {
     
     static let appGroupIdentifier = "group.com.sulo.HabitBloom"
 
-    static func create() throws -> ModelContainer {
+    static let cloudKitContainerIdentifier = "iCloud.com.sulo.HabitBloom"
+
+    /// - Parameter cloudSync: Pass `true` from the app only. The widget shares the same store
+    ///   file but must not mirror to CloudKit; the app picks up its writes from persistent history.
+    static func create(cloudSync: Bool = false) throws -> ModelContainer {
         let schema = Schema([Habit.self, HabitLog.self])
         
         guard let containerURL = FileManager.default.containerURL(
@@ -21,7 +25,11 @@ enum SharedModelContainer {
             fatalError("Could not retrieve App Group Container URL")
         }
 
-        let config = ModelConfiguration(schema: schema, url: containerURL)
+        let config = ModelConfiguration(
+            schema: schema,
+            url: containerURL,
+            cloudKitDatabase: cloudSync ? .private(cloudKitContainerIdentifier) : .none
+        )
         return try ModelContainer(for: schema, configurations: [config])
     }
 }

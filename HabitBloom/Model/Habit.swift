@@ -8,21 +8,30 @@
 import Foundation
 import SwiftData
 
+// CloudKit sync requires every attribute to have a default (or be optional), no unique
+// constraints, and optional relationships with an inverse.
 @Model
 final class Habit{
-    @Attribute(.unique) var id : UUID
-    var name: String
-    var icon: String // SF Symbol name
-    var colorHex: String
-    var createdAt: Date
-    var targetDaysPerWeek: Int
+    var id : UUID = UUID()
+    var name: String = ""
+    var icon: String = "star.fill" // SF Symbol name
+    var colorHex: String = "#FF5733"
+    var createdAt: Date = Date()
+    var targetDaysPerWeek: Int = 7
     var reminderTime: Date?
     // Scheduled weekdays using Calendar numbering (1 = Sunday ... 7 = Saturday).
     // Default keeps existing habits scheduled every day after migration.
     var targetWeekdays: [Int] = [1, 2, 3, 4, 5, 6, 7]
 
-    @Relationship( deleteRule: .cascade)
-    var logs : [HabitLog] = []
+    // Stored as optional for CloudKit; `originalName` keeps the existing on-disk relationship.
+    @Relationship(deleteRule: .cascade, originalName: "logs", inverse: \HabitLog.habit)
+    var storedLogs: [HabitLog]? = []
+
+    /// Non-optional view of the logs so call sites don't have to unwrap.
+    var logs: [HabitLog] {
+        get { storedLogs ?? [] }
+        set { storedLogs = newValue }
+    }
 
     init( name: String, icon: String = "star.fill", colorHex: String = "#FF5733", targetWeekdays: [Int] = [1, 2, 3, 4, 5, 6, 7], reminderTime: Date? = nil) {
         self.id = UUID()

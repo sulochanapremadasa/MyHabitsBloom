@@ -15,6 +15,15 @@ struct HabitBloomApp: App {
     
     /// Set once the user finishes or skips the first-launch onboarding.
     @AppStorage("hasCompletedOnboarding") private var hasCompletedOnboarding = false
+    
+    /// Shared store, mirrored to the user's private iCloud database.
+    private let modelContainer: ModelContainer = {
+        do {
+            return try SharedModelContainer.create(cloudSync: true)
+        } catch {
+            fatalError("Could not create ModelContainer: \(error)")
+        }
+    }()
 
     var body: some Scene {
         WindowGroup {
@@ -34,6 +43,8 @@ struct HabitBloomApp: App {
                                 Task {
                                     await ProManager.shared.updatePurchasedStatus()
                                 }
+                                // Merge any duplicates created by iCloud sync + restore
+                                CloudBackupManager.removeDuplicates(in: modelContainer.mainContext)
                             }
                         }
                         .transition(.opacity)
@@ -47,6 +58,6 @@ struct HabitBloomApp: App {
                 }
             }
         }
-        .modelContainer(try! SharedModelContainer.create())
+        .modelContainer(modelContainer)
     }
 }

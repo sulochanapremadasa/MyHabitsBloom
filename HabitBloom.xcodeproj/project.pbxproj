@@ -57,10 +57,18 @@
 			);
 			target = 4824150630318EE7008EAF2A /* HabitBloomWidgetExtension */;
 		};
+		485C014530C3E07000FA8678 /* Exceptions for "HabitBloom" folder in "HabitBloom" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = 482CA55F302AEFBF00905F52 /* HabitBloom */;
+		};
 		48B9A45F3032D2E100A767FB /* Exceptions for "HabitBloom" folder in "HabitBloomWidgetExtension" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				Model/AppTheme.swift,
+				Model/CloudBackupManager.swift,
 				Model/Color.swift,
 				Model/Habit.swift,
 				Model/HabitLog.swift,
@@ -84,6 +92,7 @@
 		482CA562302AEFBF00905F52 /* HabitBloom */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
+				485C014530C3E07000FA8678 /* Exceptions for "HabitBloom" folder in "HabitBloom" target */,
 				48B9A45F3032D2E100A767FB /* Exceptions for "HabitBloom" folder in "HabitBloomWidgetExtension" target */,
 			);
 			path = HabitBloom;
@@ -472,6 +481,7 @@
 				DEVELOPMENT_TEAM = 84YF9KGTY2;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = HabitBloom/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = MyHabitsBloom;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
@@ -484,7 +494,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0.2;
+				MARKETING_VERSION = 1.0.3;
 				PRODUCT_BUNDLE_IDENTIFIER = com.sulo.HabitBloom;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
@@ -509,6 +519,7 @@
 				DEVELOPMENT_TEAM = 84YF9KGTY2;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = HabitBloom/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = MyHabitsBloom;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
@@ -521,7 +532,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0.2;
+				MARKETING_VERSION = 1.0.3;
 				PRODUCT_BUNDLE_IDENTIFIER = com.sulo.HabitBloom;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
